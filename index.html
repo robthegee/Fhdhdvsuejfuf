@@ -181,15 +181,23 @@ const PLAN={
       cue:'Feet planted, shoulder blades pinched back. Weight is per dumbbell.'},
     {id:'pulldownneutral',name:'Lat pulldown, neutral or close grip',type:'Compound',sets:3,reps:[8,10],w:30,step:5,rest:120,
       cue:'V-handle. Pull elbows down toward your ribs.'},
-    {id:'negatives',name:'Pull-up negatives',type:'Compound',sets:2,reps:[3,5],bw:true,rest:90,
+    {id:'negatives',name:'Pull-up negatives',type:'Compound',sets:2,reps:[3,5],bw:true,bwUp:'add a dead hang or try band assistance',rest:90,
       cue:'Step up to the top, lower over 4-5 seconds. Ribs down, glutes lightly tight. Ready to progress: add a 10-15 sec dead hang.'},
     {id:'row1',name:'Single-arm DB row',type:'Compound',sets:3,reps:[8,10],perSide:true,w:18,step:2,rest:90,
       cue:'Hand and knee on the bench, flat back, pull to hip. Reps are per arm; rest after both arms.'},
     {id:'cablechest',name:'Cable chest press, split stance',type:'Compound',sets:2,reps:[8,10],perSide:true,w:10,step:2.5,rest:90,
       cue:'Pulley at chest height, stirrup handle, one foot forward. One arm at a time; rest after both arms.'},
-    {id:'curl',name:'Cable curl',type:'Accessory',sets:2,reps:[10,12],w:15,step:2.5,rest:0,
+    {id:'goblet',name:'Goblet squat',type:'Compound',group:'legs',sets:3,reps:[8,10],w:18,step:2,rest:90,
+      cue:'One dumbbell held at your chest. Chest up, and do not let your lower back round at the bottom. Stop if you feel leg pain, tingling or numbness.'},
+    {id:'stepup',name:'Step-up (bench or low step)',type:'Compound',group:'legs',sets:2,reps:[8,10],perSide:true,bw:true,bwUp:'hold a dumbbell',rest:60,
+      cue:'Drive through the heel of the leg on the step and lower slowly. Bodyweight. Reps are per leg.'},
+    {id:'calf',name:'Single-leg calf raise (on a step)',type:'Accessory',group:'legs',sets:2,reps:[10,12],perSide:true,bw:true,bwUp:'hold a light dumbbell',rest:45,
+      cue:'Rise onto your toes, pause, and lower over 2-3 seconds. Hold a wall for balance. Reps are per leg.'},
+    {id:'bridgeload',name:'Glute bridge, loaded',type:'Accessory',group:'legs',sets:2,reps:[10,12],w:12,step:2,rest:45,
+      cue:'Dumbbell resting on your hips, 2 second squeeze at the top. 12 kg is a guess, so pick a weight that feels like RPE 7.'},
+    {id:'curl',name:'Cable curl',type:'Accessory',group:'optional',sets:2,reps:[10,12],w:15,step:2.5,rest:0,
       sup:'Superset: go straight to the pushdown, no rest.',cue:'Straight bar or stirrup handle, pulley low, palms up.'},
-    {id:'pushdown',name:'Triceps pushdown (rope)',type:'Accessory',sets:2,reps:[10,12],w:15,step:2.5,rest:75,
+    {id:'pushdown',name:'Triceps pushdown (rope)',type:'Accessory',group:'optional',sets:2,reps:[10,12],w:15,step:2.5,rest:75,
       sup:'Superset: rest after this one.',cue:'Pulley high, rope, elbows pinned to your sides.'}
   ]}
 };
@@ -199,7 +207,7 @@ const CORE=[
   {id:'sideplank',name:'Side plank',sets:2,rx:'30 sec per side (build to 45)',rest:30,cue:'Rest after both sides.'},
   {id:'pallof',name:'Pallof press',sets:2,rx:'10 per side, 2 sec hold',rest:40,weighted:true,w:5,step:2.5,cue:'Cable at chest height, stirrup handle, stand side-on. Do not let your torso twist.'},
   {id:'carry',name:'Suitcase carry',sets:2,rx:'30 m per side',rest:50,weighted:true,w:20,step:2,cue:'One dumbbell, walk tall, shoulders level.'},
-  {id:'bridge',name:'Glute bridge',sets:2,rx:'12 reps, 2 sec squeeze',rest:40,cue:'Squeeze at the top.'}
+  {id:'bridge',name:'Glute bridge',sets:2,rx:'12 reps, 2 sec squeeze',rest:40,days:['A'],cue:'Squeeze at the top.'}
 ];
 const WARM=['Cross-trainer with arm handles, 4-5 min easy','Band pull-aparts (red band), 15 reps','Cat-cow, 8 reps','Thoracic rotations, 8 per side','1-2 light ramp-up sets of your first lift'];
 const COOL=['Child\u2019s pose, 60 sec','Cat-cow, 8 slow reps','Figure-4 stretch, 45 sec per side','Half-kneeling hip flexor, 45 sec per side','Doorway chest stretch, 30 sec per side','Gentle hamstring stretch, 30 sec per side','Thoracic extension over a roller or bench, 6-8 reps'];
@@ -244,7 +252,7 @@ function suggest(l){
   const allTop=sets.length>=l.sets && sets.every(s=>s.r>=top);
   const maxW=Math.max(...sets.map(s=>s.w));
   if(allTop&&e.rpe!=null&&e.rpe<=7){
-    return l.bw?{t:'up',txt:'Ready to progress: add a dead hang or try band assistance.'}
+    return l.bw?{t:'up',txt:'Ready to progress: '+(l.bwUp||'add load or reps')+'.'}
               :{t:'up',txt:'Ready to step up: try '+fmtNum(maxW+l.step)+' kg.'};
   }
   if(allTop&&e.rpe==null) return {t:'hold',txt:'Top of the range last time. Rate the RPE to decide on a step up.'};
@@ -345,13 +353,16 @@ function trainHome(){
 }
 function trainSession(){
   const d=store.draft, plan=PLAN[d.key];
-  return '<div class="sesshead"><div><h1>'+esc(plan.title)+'</h1><div class="sub">'+fmtDate(d.date)+'</div></div><button class="ghost" data-act="abandon">Discard</button></div>'+
+  const main=plan.lifts.filter(l=>!l.group), legs=plan.lifts.filter(l=>l.group==='legs'), opt=plan.lifts.filter(l=>l.group==='optional');
+  return '<div class="sesshead"><div><h1>'+esc(plan.title)+'</h1><label class="field" style="margin:4px 0 0">Session date<input type="date" data-act="draftdate" value="'+esc(d.date)+'"></label></div><button class="ghost" data-act="abandon">Discard</button></div>'+
     (saveFailed?'<div class="banner">This browser is not saving data. Entries will be lost if you close the page.</div>':'')+
     backBlock('backBefore','Back check before you start')+
     checklist('Warm-up (10 min)',WARM,'warm')+
-    '<h2 class="sec">Main lifts</h2>'+plan.lifts.map(liftCard).join('')+
-    '<h2 class="sec">Core and lower back</h2>'+CORE.map(coreCard).join('')+
+    '<h2 class="sec">Main lifts</h2>'+main.map(liftCard).join('')+
+    (legs.length?'<h2 class="sec">Leg block</h2><p class="hint" style="margin:0 4px 4px">About 12 minutes. Keep sets at RPE 8 or below.</p>'+legs.map(liftCard).join(''):'')+
+    '<h2 class="sec">Core and lower back</h2>'+CORE.filter(c=>!c.days||c.days.indexOf(d.key)>=0).map(coreCard).join('')+
     checklist('Cool-down and stretching (10 min)',COOL,'cool')+
+    (opt.length?'<h2 class="sec">Optional, if you have time</h2><p class="hint" style="margin:0 4px 4px">Skip this on a short week. Sets you do not tick are not saved.</p>'+opt.map(liftCard).join(''):'')+
     backBlock('backAfter','Back check after')+
     '<section class="card"><label class="field">Notes for this session<textarea data-act="notes">'+esc(d.notes)+'</textarea></label></section>'+
     '<button class="primary big" data-act="finish">Finish and save session</button>';
@@ -459,6 +470,7 @@ function sessionSummary(s){
     items.push('<li>'+esc(l.name)+': '+(l.bw?'':fmtNum(Math.max.apply(null,e.sets.map(x=>x.w)))+' kg, ')+'reps '+e.sets.map(x=>x.r).join(', ')+(e.rpe!=null?', RPE '+e.rpe:'')+'</li>');});
   Object.keys(s.core||{}).forEach(id=>{const c=CORE_BY[id]; if(!c) return; const e=s.core[id]; if(e.done||e.w!=null) items.push('<li>'+esc(c.name)+': '+e.done+' of '+c.sets+' sets'+(e.w!=null?', '+fmtNum(e.w)+' kg':'')+'</li>');});
   return '<ul>'+items.join('')+'</ul>'+(s.backBefore!=null||s.backAfter!=null?'<div class="sub">Back check: before '+(s.backBefore==null?'not logged':s.backBefore)+', after '+(s.backAfter==null?'not logged':s.backAfter)+'</div>':'')+(s.notes?'<p class="sub">Notes: '+esc(s.notes)+'</p>':'')+
+    '<label class="field">Session date<input type="date" data-act="sessdate" data-id="'+esc(s.id)+'" value="'+esc(s.date)+'"></label>'+
     '<button class="ghost danger" data-act="delsess" data-id="'+esc(s.id)+'">Delete this session</button>';
 }
 function dataView(){
@@ -583,6 +595,8 @@ document.addEventListener('change',e=>{
   else if(a==='chk'){const g=t.dataset.g; d[g][t.dataset.i]=t.checked; save(); const tot=(g==='warm'?WARM:COOL).length; const n=Object.keys(d[g]).filter(k=>d[g][k]).length; const c=app.querySelector('[data-count="'+g+'"]'); if(c) c.innerHTML=n+'/'+tot+'&nbsp;&nbsp;';}
   else if(a==='notes'){d.notes=t.value; save();}
   else if(a==='startdate'){ui.startDate=t.value||null;}
+  else if(a==='draftdate'){if(t.value&&d){d.date=t.value; save(); render(true);}}
+  else if(a==='sessdate'){if(t.value){const ss=store.sessions.find(x=>x.id===t.dataset.id); if(ss){ss.date=t.value; save(); toast('Date updated'); render(true);}}}
   else if(a==='chartex'){ui.chartEx=t.value; render(true);}
   else if(a==='import'){if(t.files&&t.files[0]) importFile(t.files[0]); t.value='';}
 });
